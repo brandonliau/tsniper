@@ -55,16 +55,7 @@ func (n *openCourseNotifier) Stop() {
 }
 
 func (n *openCourseNotifier) execute(e event.CourseOpen) error {
-	var embed *discordgo.MessageEmbed
-	switch e.Type {
-	case event.CourseOpenNotification:
-		embed = n.notificationEmbed(e.Course)
-	case event.CourseOpenAutosnipeSuccess:
-		embed = n.successfulAutosnipeEmbed(e.Course)
-	case event.CourseOpenAutosnipeFailed:
-		embed = n.failedAutosnipeEmbed(e.Course, e.ErrMessage)
-	}
-
+	embed := n.notificationEmbed(e.Course)
 	components := []discordgo.MessageComponent{
 		component.RegisterComponentDefinition(e.Course.Index, e.Course.Campus, e.Course.Term, e.Course.Year),
 		component.ResnipeComponentDefinition(
@@ -132,67 +123,3 @@ func (n *openCourseNotifier) notificationEmbed(crs *view.CourseView) *discordgo.
 	}
 }
 
-func (n *openCourseNotifier) successfulAutosnipeEmbed(crs *view.CourseView) *discordgo.MessageEmbed {
-	return &discordgo.MessageEmbed{
-		Title: fmt.Sprintf("Autosniped %s!", crs.Title),
-		Fields: []*discordgo.MessageEmbedField{
-			{
-				Name:   "Course Name",
-				Value:  fmt.Sprintf("`%s`", crs.Title),
-				Inline: true,
-			},
-			{
-				Name:   "Index",
-				Value:  fmt.Sprintf("`%s`", crs.Index),
-				Inline: true,
-			},
-			{
-				Name:   "Section",
-				Value:  fmt.Sprintf("`%s`", crs.Section),
-				Inline: true,
-			},
-		},
-		Color: presentation.Blue,
-		Thumbnail: &discordgo.MessageEmbedThumbnail{
-			URL: n.customization.Thumbnail,
-		},
-		Footer: &discordgo.MessageEmbedFooter{
-			Text: time.Now().Format("01/02/2006 03:04:05 PM"),
-		},
-	}
-}
-
-func (n *openCourseNotifier) failedAutosnipeEmbed(crs *view.CourseView, message string) *discordgo.MessageEmbed {
-	return &discordgo.MessageEmbed{
-		Title: fmt.Sprintf("Failed to autosnipe %s!", crs.Title),
-		Fields: []*discordgo.MessageEmbedField{
-			{
-				Name:   "Course Name",
-				Value:  fmt.Sprintf("`%s`", crs.Title),
-				Inline: true,
-			},
-			{
-				Name:   "Index",
-				Value:  fmt.Sprintf("`%s`", crs.Index),
-				Inline: true,
-			},
-			{
-				Name:   "Section",
-				Value:  fmt.Sprintf("`%s`", crs.Section),
-				Inline: true,
-			},
-			{
-				Name:   "Reason",
-				Value:  fmt.Sprintf("`%s`", message),
-				Inline: false,
-			},
-		},
-		Color: presentation.Red,
-		Thumbnail: &discordgo.MessageEmbedThumbnail{
-			URL: n.customization.Thumbnail,
-		},
-		Footer: &discordgo.MessageEmbedFooter{
-			Text: time.Now().Format("01/02/2006 03:04:05 PM"),
-		},
-	}
-}
