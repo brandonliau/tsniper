@@ -24,4 +24,6 @@ jobs:
 
       - name: Restart
         run: |
-          systemctl --user restart tsniper.service
+          if systemctl --user is-enabled --quiet tsniper.service || systemctl --user is-active --quiet tsniper.service; then
+            systemctl --user restart tsniper.service
+          fi
