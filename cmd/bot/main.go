@@ -38,7 +38,7 @@ func main() {
 	}
 
 	// Create database
-	db, err := database.NewSqliteDB("./database.db")
+	db, err := database.NewSqliteDB("./tsniper.db")
 	if err != nil {
 		logger.Fatal("Failed to create database: %v", err)
 	}
