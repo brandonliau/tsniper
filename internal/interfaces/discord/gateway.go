@@ -1,14 +1,23 @@
 package discord
 
 import (
+	"net/http"
 	"strings"
+	"time"
 	"tsniper/internal/application/usecase"
 	"tsniper/internal/config"
 	"tsniper/internal/interfaces/discord/interaction"
 
+	"tsniper/pkg/httpx"
 	"tsniper/pkg/logger"
 
 	"github.com/bwmarrin/discordgo"
+)
+
+const (
+	maxRegistrationRetryAttempts = 5
+	registrationMinBackoff       = 1 * time.Second
+	registrationMaxBackoff       = 30 * time.Second
 )
 
 type gateway struct {
@@ -18,10 +27,18 @@ type gateway struct {
 	userService   *usecase.UserService
 	handleFuncs   map[string]interaction.HandleFunc
 	cfg           *config.DiscordConfig
+	client        *http.Client
 	logger        logger.Logger
 }
 
 func NewGateway(session *discordgo.Session, applicationID string, guildID string, userService *usecase.UserService, cfg *config.DiscordConfig, logger logger.Logger) *gateway {
+	client := &http.Client{
+		Transport: httpx.NewClient(
+			httpx.WithRetryPolicy(httpx.StandardRetry(maxRegistrationRetryAttempts)),
+			httpx.WithBackoffPolicy(httpx.ExponentialBackoffWithJitter(registrationMinBackoff, registrationMaxBackoff)),
+		),
+	}
+
 	return &gateway{
 		session:       session,
 		applicationID: applicationID,
@@ -29,6 +46,7 @@ func NewGateway(session *discordgo.Session, applicationID string, guildID string
 		userService:   userService,
 		handleFuncs:   make(map[string]interaction.HandleFunc),
 		cfg:           cfg,
+		client:        client,
 		logger:        logger,
 	}
 }
@@ -106,14 +124,12 @@ func (g *gateway) Stop() {
 
 func (g *gateway) RegisterCommand(def *discordgo.ApplicationCommand, handleFunc interaction.HandleFunc) {
 	if _, ok := g.handleFuncs[def.Name]; ok {
-		g.logger.Warn("Command %s already registered", def.Name)
-		return
+		g.logger.Fatal("Command %s already registered", def.Name)
 	}
 
-	_, err := g.session.ApplicationCommandCreate(g.applicationID, "", def)
+	_, err := g.session.ApplicationCommandCreate(g.applicationID, "", def, discordgo.WithClient(g.client))
 	if err != nil {
-		g.logger.Error("Failed to register command %s: %v", def.Name, err)
-		return
+		g.logger.Fatal("Failed to register command %s: %v", def.Name, err)
 	}
 
 	g.handleFuncs[def.Name] = handleFunc
@@ -131,8 +147,7 @@ func (g *gateway) RegisterComponent(def discordgo.MessageComponent, handleFunc i
 
 	routingKey, _, _ := strings.Cut(customID, "?")
 	if _, ok := g.handleFuncs[routingKey]; ok {
-		g.logger.Warn("Component %s already registered", routingKey)
-		return
+		g.logger.Fatal("Component %s already registered", routingKey)
 	}
 
 	g.handleFuncs[customID] = handleFunc
@@ -141,8 +156,7 @@ func (g *gateway) RegisterComponent(def discordgo.MessageComponent, handleFunc i
 
 func (g *gateway) RegisterModal(def *discordgo.InteractionResponseData, handleFunc interaction.HandleFunc) {
 	if _, ok := g.handleFuncs[def.CustomID]; ok {
-		g.logger.Warn("Modal %s already registered", def.CustomID)
-		return
+		g.logger.Fatal("Modal %s already registered", def.CustomID)
 	}
 
 	g.handleFuncs[def.CustomID] = handleFunc

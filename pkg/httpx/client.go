@@ -87,6 +87,10 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	}
 }
 
+func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
+	return c.Do(req.Clone(req.Context()))
+}
+
 func (c *Client) Get(url string) (*http.Response, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
